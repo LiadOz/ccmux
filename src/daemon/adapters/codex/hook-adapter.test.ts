@@ -72,13 +72,13 @@ describe("CodexHookAdapter", () => {
         hooks: {
           SessionStart: Array<{
             matcher?: string;
-            hooks: Array<{ type: string; command: string; timeoutSec: number }>;
+            hooks: Array<{ type: string; command: string; timeout: number }>;
           }>;
           Stop: Array<{
-            hooks: Array<{ type: string; command: string; timeoutSec: number }>;
+            hooks: Array<{ type: string; command: string; timeout: number }>;
           }>;
           PermissionRequest: Array<{
-            hooks: Array<{ type: string; command: string; timeoutSec: number }>;
+            hooks: Array<{ type: string; command: string; timeout: number }>;
           }>;
         };
       };
@@ -87,7 +87,7 @@ describe("CodexHookAdapter", () => {
       expect(hooks.hooks.SessionStart[0].hooks[0].command).toBe(
         join(codexHooksDir, "ccmux-session-start.sh"),
       );
-      expect(hooks.hooks.SessionStart[0].hooks[0].timeoutSec).toBe(1);
+      expect(hooks.hooks.SessionStart[0].hooks[0].timeout).toBe(1);
       expect(hooks.hooks.Stop[0].hooks[0].command).toBe(
         join(codexHooksDir, "ccmux-stop.sh"),
       );
@@ -119,6 +119,36 @@ describe("CodexHookAdapter", () => {
         lines.some((l) => l.includes("already installed in hooks.json")),
       ).toBe(true);
       expect(lines.some((l) => l.includes("already enabled"))).toBe(true);
+    });
+
+    it("migrates the legacy timeoutSec key on owned hooks", async () => {
+      writeHooksFile({
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command: join(codexHooksDir, "ccmux-stop.sh"),
+                  timeoutSec: 1,
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      await adapter.install();
+
+      const hooks = readHooksFile() as {
+        hooks: {
+          Stop: Array<{
+            hooks: Array<{ timeout?: number; timeoutSec?: number }>;
+          }>;
+        };
+      };
+      expect(hooks.hooks.Stop[0].hooks[0].timeout).toBe(1);
+      expect(hooks.hooks.Stop[0].hooks[0].timeoutSec).toBeUndefined();
     });
 
     it("preserves user-owned hooks in the same slot", async () => {

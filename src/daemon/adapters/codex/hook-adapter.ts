@@ -40,6 +40,8 @@ type CodexHookSlot = "SessionStart" | "Stop" | "PermissionRequest";
 interface CodexHookHandlerConfig {
   type?: string;
   command?: string;
+  timeout?: number;
+  /** Legacy ccmux key; migrated to Codex's supported `timeout` on install. */
   timeoutSec?: number;
   [key: string]: unknown;
 }
@@ -354,14 +356,24 @@ function ensureHookEntry(
 ): boolean {
   hooksFile.hooks = hooksFile.hooks ?? {};
   const groups = (hooksFile.hooks[slot] = hooksFile.hooks[slot] ?? []);
-  const already = groups.some((g) =>
-    g.hooks?.some((h) => h.command === scriptPath),
-  );
-  if (already) return false;
+  for (const group of groups) {
+    const existing = group.hooks?.find((h) => h.command === scriptPath);
+    if (!existing) continue;
+    let changed = false;
+    if (existing.timeout !== HOOK_TIMEOUT_SEC) {
+      existing.timeout = HOOK_TIMEOUT_SEC;
+      changed = true;
+    }
+    if ("timeoutSec" in existing) {
+      delete existing.timeoutSec;
+      changed = true;
+    }
+    return changed;
+  }
   const entry: CodexMatcherGroup = {
     ...(matcher ? { matcher } : {}),
     hooks: [
-      { type: "command", command: scriptPath, timeoutSec: HOOK_TIMEOUT_SEC },
+      { type: "command", command: scriptPath, timeout: HOOK_TIMEOUT_SEC },
     ],
   };
   groups.push(entry);
