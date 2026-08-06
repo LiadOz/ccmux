@@ -308,6 +308,14 @@ class NativeLogTreeWatcher extends EventEmitter implements LogTreeWatcher {
     // whole subtree (walk for new files, sweep for gone ones) rather
     // than trusting the event to name the exact path that changed.
     if (!relPath) {
+      // A null event carries no path-local evidence, so cached directory
+      // signatures cannot safely close the root gates. A rapid
+      // delete-and-recreate can return the directory to the same
+      // mtime/ctime values on filesystems whose timestamp clock is coarser
+      // than the mutation sequence. Force the root readdir/re-stat while
+      // still letting unchanged descendants use their own signature gates.
+      this.rootNode.walkSig = null;
+      this.rootNode.sweepSig = null;
       this.walk(this.root, this.rootNode, 0);
       this.sweep(this.root, this.rootNode);
       return;
